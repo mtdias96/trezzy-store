@@ -124,6 +124,13 @@ functions:
             name: cognito
             scopes:
               - trezzy/admin
+      - httpApi:
+          path: /admin/products/{id}/colorway
+          method: put
+          authorizer:
+            name: cognito
+            scopes:
+              - trezzy/admin
 
   brands:
     handler: src/main/functions/brands.handler
@@ -148,6 +155,42 @@ functions:
             name: cognito
             scopes:
               - trezzy/admin
+
+  colors:
+    handler: src/main/functions/colors.handler
+    events:
+      # Rota de admin: o API Gateway exige o scope de admin; o adapter ainda confere a permissão.
+      - httpApi:
+          path: /admin/colors
+          method: get
+          authorizer:
+            name: cognito
+            scopes:
+              - trezzy/admin
+      - httpApi:
+          path: /admin/colors
+          method: post
+          authorizer:
+            name: cognito
+            scopes:
+              - trezzy/admin
+
+  # Vitrine: rotas públicas, sem authorizer.
+  store:
+    handler: src/main/functions/store.handler
+    events:
+      - httpApi:
+          path: /store/categories
+          method: get
+      - httpApi:
+          path: /store/products
+          method: get
+      - httpApi:
+          path: /store/products/{slug}
+          method: get
+      - httpApi:
+          path: /store/brands
+          method: get
 
   media:
     handler: src/main/functions/media.handler

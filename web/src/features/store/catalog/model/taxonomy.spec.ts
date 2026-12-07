@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { departmentLinks, findCategory, findDepartment, STORE_DEPARTMENTS } from './taxonomy';
+import {
+  departmentCategorySlugs,
+  departmentLinks,
+  findCategory,
+  findCategoryPlace,
+  findDepartment,
+  STORE_DEPARTMENTS,
+} from './taxonomy';
 
 // Páginas fixas da loja na raiz: um departamento com um desses slugs ficaria escondido atrás delas.
 const STORE_PAGES = [
@@ -50,29 +57,48 @@ describe('STORE_DEPARTMENTS', () => {
 
 describe('findDepartment and findCategory', () => {
   it('find by slug, and only inside the department', () => {
-    const streetwear = findDepartment('streetwear');
+    const clothing = findDepartment('roupas');
 
-    expect(streetwear?.name).toBe('Streetwear');
-    expect(streetwear && findCategory(streetwear, 'camisetas')?.name).toBe('Camisetas');
-    expect(streetwear && findCategory(streetwear, 'skate')).toBeUndefined();
+    expect(clothing?.name).toBe('Roupas');
+    expect(clothing && findCategory(clothing, 'camisetas')?.name).toBe('Camisetas');
+    expect(clothing && findCategory(clothing, 'bones')).toBeUndefined();
     expect(findDepartment('camisetas')).toBeUndefined();
   });
 });
 
+describe('departmentCategorySlugs', () => {
+  it('lists the subcategories, or the department itself when it has none', () => {
+    expect(departmentCategorySlugs({ slug: 'roupas', name: 'Roupas', categories: [{ slug: 'camisetas', name: 'Camisetas' }] })).toEqual(['camisetas']);
+    expect(departmentCategorySlugs({ slug: 'tenis', name: 'Tênis', categories: [] })).toEqual(['tenis']);
+  });
+});
+
+describe('findCategoryPlace', () => {
+  it('finds the department of a database category, as a subcategory or as the whole department', () => {
+    expect(findCategoryPlace('camisetas')).toMatchObject({ department: { slug: 'roupas' }, category: { slug: 'camisetas' } });
+    expect(findCategoryPlace('tenis')).toMatchObject({ department: { slug: 'tenis' }, category: null });
+  });
+
+  it('does not place a category the store does not show, nor a department that has subcategories', () => {
+    expect(findCategoryPlace('shapes-skate')).toBeUndefined();
+    expect(findCategoryPlace('roupas')).toBeUndefined();
+  });
+});
+
 describe('departmentLinks', () => {
-  const tree = [{ slug: 'eyewear', name: 'Óculos', categories: [{ slug: 'solar', name: 'Sol' }] }];
+  const tree = [{ slug: 'oculos', name: 'Óculos', categories: [{ slug: 'solar', name: 'Sol' }] }];
 
   it('feeds the menu with the taxonomy names, so a rename reaches the header', () => {
     expect(departmentLinks(tree)).toEqual([
       {
-        id: 'eyewear',
+        id: 'oculos',
         label: 'Óculos',
-        href: '/eyewear',
-        categories: [{ label: 'Sol', href: '/eyewear/solar' }],
+        href: '/oculos',
+        categories: [{ label: 'Sol', href: '/oculos/solar' }],
+        categorySlugs: ['solar'],
         shortcuts: [
-          { label: 'Novidades', href: '/eyewear?ordem=novidades' },
-          { label: 'Mais vendidos', href: '/eyewear?ordem=mais-vendidos' },
-          { label: 'Outlet', href: '/eyewear?promocao=true' },
+          { label: 'Novidades', href: '/oculos?ordem=novidades' },
+          { label: 'Mais vendidos', href: '/oculos?ordem=mais-vendidos' },
         ],
       },
     ]);

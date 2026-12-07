@@ -1,28 +1,17 @@
 'use client';
 
-import { type KeyboardEvent, useState } from 'react';
-import { PlusIcon, XIcon, ZapIcon } from 'lucide-react';
+import { useState } from 'react';
+import { ZapIcon } from 'lucide-react';
 
 import { FormCard } from '@/components/admin/forms/form-card';
 import { FormMessage } from '@/components/common/forms/form-field';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { ProductFormInput } from '@/features/admin/products/model/schema';
 import type { CategoryOption } from '@/features/admin/products/model/types';
-import {
-  COLOR_SUGGESTIONS,
-  colorSuggestionOf,
-  generateVariants,
-  normalizeColor,
-  SIZE_GRIDS,
-  type SizeGridId,
-  SIZES_BY_GRID,
-} from '@/features/admin/products/model/variants';
+import { generateVariants, SIZE_GRIDS, type SizeGridId, SIZES_BY_GRID } from '@/features/admin/products/model/variants';
 import { useFieldArray, useFormContext, useWatch } from '@/lib/form';
 
-import { ColorSwatch } from './color-swatch';
 import { VariantsTable } from './variants-table';
 
 type ProductVariantsFieldsProps = {
@@ -41,8 +30,6 @@ export function ProductVariantsFields({ categories, defaultSizeGrid }: ProductVa
 
   const [grid, setGrid] = useState(defaultSizeGrid);
   const [sizes, setSizes] = useState<readonly string[]>(SIZES_BY_GRID[defaultSizeGrid]);
-  const [colors, setColors] = useState<readonly string[]>([]);
-  const [colorText, setColorText] = useState('');
   const [suggestedFor, setSuggestedFor] = useState(categoryId);
 
   function chooseGrid(next: SizeGridId) {
@@ -64,26 +51,8 @@ export function ProductVariantsFields({ categories, defaultSizeGrid }: ProductVa
     setSizes((current) => (current.includes(size) ? current.filter((item) => item !== size) : [...current, size]));
   }
 
-  function addColor(color: string) {
-    const normalized = normalizeColor(color);
-
-    if (normalized !== '' && !colors.includes(normalized)) {
-      setColors([...colors, normalized]);
-    }
-  }
-
-  function handleColorKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Enter') {
-      // Dentro do formulário, o Enter enviaria o cadastro.
-      event.preventDefault();
-      addColor(colorText);
-      setColorText('');
-    }
-  }
-
   const orderedSizes = SIZES_BY_GRID[grid].filter((size) => sizes.includes(size));
-  const generated = generateVariants(orderedSizes, colors, basePriceInCents, variants);
-  const colorCount = Math.max(colors.length, 1);
+  const generated = generateVariants(orderedSizes, basePriceInCents, variants);
   const activeCount = variants.filter(({ active }) => active).length;
 
   return (
@@ -151,70 +120,9 @@ export function ProductVariantsFields({ categories, defaultSizeGrid }: ProductVa
           })}
         </ul>
       </div>
-      <div className="flex flex-col gap-2.5">
-        <Label htmlFor="variant-color">Cores</Label>
-        {colors.length > 0
-          ? (
-              <ul aria-label="Cores escolhidas" className="flex flex-wrap gap-1.5">
-                {colors.map((color) => {
-                  const suggestion = colorSuggestionOf(color);
-
-                  return (
-                    <li
-                      key={color}
-                      className="flex h-ctl-sm items-center gap-1.5 rounded-pill bg-gray-100 pr-1 pl-2.5 text-body-sm text-ink"
-                    >
-                      <ColorSwatch swatch={suggestion?.swatch} />
-                      {suggestion?.label ?? color}
-                      <button
-                        type="button"
-                        aria-label={`Remover a cor ${suggestion?.label ?? color}`}
-                        onClick={() => setColors(colors.filter((item) => item !== color))}
-                        className="flex size-6 items-center justify-center rounded-pill transition-colors hover:bg-gray-150"
-                      >
-                        <XIcon aria-hidden className="size-3" />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )
-          : null}
-        <Input
-          id="variant-color"
-          type="text"
-          variant="dashed"
-          placeholder="Adicionar cor + Enter"
-          maxLength={40}
-          className="sm:w-48"
-          value={colorText}
-          onChange={(event) => setColorText(event.target.value)}
-          onKeyDown={handleColorKey}
-        />
-        <ul aria-label="Sugestões de cor" className="flex flex-wrap gap-x-1 gap-y-1">
-          {COLOR_SUGGESTIONS.filter(({ label }) => !colors.includes(normalizeColor(label))).map(({ label, swatch }) => (
-            <li key={label}>
-              <button
-                type="button"
-                onClick={() => addColor(label)}
-                className="
-                  flex h-ctl-sm items-center gap-1.5 rounded-pill px-2.5 text-body-sm text-muted-foreground
-                  transition-colors
-                  hover:bg-gray-100 hover:text-ink
-                "
-              >
-                <ColorSwatch swatch={swatch} />
-                <PlusIcon aria-hidden className="size-3" />
-                {label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
       <div className="flex flex-col gap-3 rounded-2xl bg-gray-100 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-body text-ink-soft">
-          {`${plural(orderedSizes.length, 'tamanho', 'tamanhos')} × ${plural(colorCount, 'cor', 'cores')} = `}
-          {`${plural(orderedSizes.length * colorCount, 'variante', 'variantes')} · ${plural(generated.length, 'nova', 'novas')}`}
+          {`${plural(orderedSizes.length, 'tamanho', 'tamanhos')} · ${plural(generated.length, 'variante nova', 'variantes novas')}`}
         </p>
         <Button
           type="button"
@@ -235,7 +143,7 @@ export function ProductVariantsFields({ categories, defaultSizeGrid }: ProductVa
             <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-dashed border-gray-300 px-6 py-7 text-center">
               <p className="text-body-lg font-semibold">Nenhuma variante ainda</p>
               <p className="max-w-sm text-body text-muted-foreground">
-                Escolha a grade, os tamanhos e as cores acima e toque em Gerar variantes. Dá para ajustar SKU, preço e estoque
+                Escolha a grade e os tamanhos acima e toque em Gerar variantes. Dá para ajustar SKU, preço e estoque
                 de cada uma depois.
               </p>
             </div>

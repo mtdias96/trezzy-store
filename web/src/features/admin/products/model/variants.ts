@@ -32,46 +32,21 @@ export type VariantDraft = {
   active: boolean;
 };
 
-// Tamanhos × cores, sem repetir a combinação que a lista já tem. Sem cor, a variante leva cor vazia.
+// Um tamanho por variante, sem repetir o que a lista já tem. A cor é do produto (ADR-020): a variante leva cor vazia.
 export function generateVariants(
   sizes: readonly string[],
-  colors: readonly string[],
   priceInCents: number,
-  existing: readonly Pick<VariantDraft, 'size' | 'color'>[],
+  existing: readonly Pick<VariantDraft, 'size'>[],
 ): VariantDraft[] {
-  const taken = new Set(existing.map(({ size, color }) => `${size}|${color}`));
+  const taken = new Set(existing.map(({ size }) => size));
 
-  return (colors.length > 0 ? colors : ['']).flatMap((color) =>
-    sizes
-      .filter((size) => !taken.has(`${size}|${color}`))
-      .map((size) => ({ size, color, sku: '', priceInCents, stock: 0, active: true })),
-  );
+  return sizes.filter((size) => !taken.has(size)).map((size) => ({ size, color: '', sku: '', priceInCents, stock: 0, active: true }));
 }
 
 // Índices das variantes cujo tamanho não está na grade: a grade trocada depois de gerar deixa linhas que a API recusa.
 export function variantsOutsideGrid(variants: readonly Pick<VariantDraft, 'size'>[], grid: SizeGridId): number[] {
   return variants.flatMap(({ size }, index) => (SIZES_BY_GRID[grid].includes(size) ? [] : [index]));
 }
-
-// A API guarda a cor em minúsculas e sem espaços nas pontas.
-export function normalizeColor(color: string): string {
-  return color.trim().toLowerCase();
-}
-
-export type ColorSwatch = 'black' | 'white' | 'off-white' | 'heather-gray' | 'green';
-
-export type ColorSuggestion = {
-  label: string;
-  swatch: ColorSwatch;
-};
-
-export const COLOR_SUGGESTIONS: readonly ColorSuggestion[] = [
-  { label: 'Preto', swatch: 'black' },
-  { label: 'Branco', swatch: 'white' },
-  { label: 'Off-white', swatch: 'off-white' },
-  { label: 'Cinza mescla', swatch: 'heather-gray' },
-  { label: 'Verde', swatch: 'green' },
-];
 
 // Variante ativa com até 3 unidades acende o "Baixo" do produto, mesmo com o total alto.
 export const LOW_STOCK_UNITS = 3;
@@ -114,9 +89,4 @@ export function summarizeVariants(variants: readonly Pick<ProductVariant, 'activ
     minPriceInCents: prices.length > 0 ? Math.min(...prices) : null,
     maxPriceInCents: prices.length > 0 ? Math.max(...prices) : null,
   };
-}
-
-// A API guarda a cor em minúsculas ("cinza mescla"): a amostra vem da sugestão de mesmo nome.
-export function colorSuggestionOf(color: string): ColorSuggestion | undefined {
-  return COLOR_SUGGESTIONS.find(({ label }) => label.toLowerCase() === color);
 }

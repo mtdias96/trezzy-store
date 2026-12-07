@@ -1,6 +1,6 @@
 import type { Route } from 'next';
 
-import type { ProductDetail, SizeOption } from './types';
+import type { ProductColorway, ProductDetail, ProductSwatch, SizeOption } from './types';
 
 const META_DESCRIPTION_LENGTH = 160;
 
@@ -10,7 +10,7 @@ export function productHref(slug: string): Route {
   return `/produtos/${slug}` as Route;
 }
 
-export function sizeOptions({ sizes, variants }: ProductDetail, colorId: string | null): SizeOption[] {
+export function sizeOptions({ sizes, variants }: ProductDetail, colorId: string): SizeOption[] {
   return sizes.map((size) => {
     const variant = variants.find((item) => item.colorId === colorId && item.size === size && item.inStock);
 
@@ -18,10 +18,21 @@ export function sizeOptions({ sizes, variants }: ProductDetail, colorId: string 
   });
 }
 
-export function initialColorId({ colors, variants }: ProductDetail): string | null {
+// Produto sem cor: as variantes têm a cor '', como a API guarda, e a página não mostra a escolha de cor.
+export function initialColorId({ colors, variants }: ProductDetail): string {
   const inStock = colors.find(({ id }) => variants.some((variant) => variant.colorId === id && variant.inStock));
 
-  return (inStock ?? colors[0])?.id ?? null;
+  return (inStock ?? colors[0])?.id ?? '';
+}
+
+// O seletor de cores do modelo: só com outra cor visível na vitrine e com a cor deste produto.
+export function colorwayPicker({ color, colorways }: ProductDetail): { color: ProductSwatch; colorways: ProductColorway[] } | null {
+  return color !== null && colorways.length > 1 ? { color, colorways } : null;
+}
+
+// Com o seletor do modelo, a cor já aparece nele: a escolha entre as cores das variantes só fica quando há mais de uma.
+export function showsColorChoice(product: ProductDetail): boolean {
+  return product.colors.length > 1 || (product.colors.length === 1 && colorwayPicker(product) === null);
 }
 
 export function isSoldOut({ variants }: ProductDetail): boolean {

@@ -1,5 +1,7 @@
 import type { Route } from 'next';
 
+import type { ColorSwatch } from '@/lib/color';
+
 export type Department = {
   slug: string;
   name: string;
@@ -16,7 +18,7 @@ export type DepartmentCategory = {
   productCount: number;
 };
 
-export type PieceIconName = 'sneaker' | 'shirt' | 'hoodie' | 'jacket' | 'pants' | 'shorts' | 'glasses' | 'cap' | 'tag';
+export type PieceIconName = 'sneaker' | 'shirt' | 'hoodie' | 'pants' | 'glasses' | 'cap' | 'tag';
 
 export type PieceShortcut = {
   name: string;
@@ -107,12 +109,24 @@ export type PriceBand = {
   photos: PriceBandPhoto[];
 };
 
-export type ColorSwatch = 'black' | 'white' | 'off-white' | 'heather-gray' | 'green';
-
 export type ProductColor = {
   id: string;
   name: string;
-  swatch: ColorSwatch;
+  // null: cor fora das amostras do design, que aparece com a amostra neutra.
+  swatch: ColorSwatch | null;
+};
+
+// A cor do catálogo na amostra em círculo: um tom por cor, a principal primeiro.
+export type ProductSwatch = {
+  name: string;
+  hexes: string[];
+};
+
+export type ProductColorway = ProductSwatch & {
+  href: Route;
+  imageUrl: string | null;
+  inStock: boolean;
+  current: boolean;
 };
 
 export type ProductVariant = {
@@ -165,6 +179,8 @@ export type ProductDetail = Omit<ProductSummary, 'imageUrl' | 'hoverImageUrl' | 
   sizes: string[];
   variants: ProductVariant[];
   sizeChart: { headers: string[]; rows: string[][] } | null;
+  color: ProductSwatch | null;
+  colorways: ProductColorway[];
 };
 
 // variantId null: esgotado nessa cor.

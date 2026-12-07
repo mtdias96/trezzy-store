@@ -45,7 +45,12 @@ function sentence(text: string): string {
   return `${text.charAt(0).toLocaleUpperCase('pt-BR')}${text.slice(1)}`;
 }
 
+// Departamento sem subcategoria não tem abas: só haveria o "Tudo".
 function categoryTabs({ slug: department, categories }: TaxonomyDepartment, active: string | null): CatalogTab[] {
+  if (categories.length === 0) {
+    return [];
+  }
+
   return [
     { label: CATALOG_LABELS.allCategories, href: departmentHref(department), active: active === null },
     ...categories.map(({ slug, name }) => ({ label: name, href: categoryHref(department, slug), active: slug === active })),
@@ -81,7 +86,9 @@ export function departmentScope(slug: string): CatalogScope | null {
     category: null,
     title: department.name,
     metaTitle: department.name,
-    description: `${department.name} ${TAGLINE}: ${listFormat.format(department.categories.map(({ name }) => lower(name)))}.`,
+    description: department.categories.length > 0
+      ? `${department.name} ${TAGLINE}: ${listFormat.format(department.categories.map(({ name }) => lower(name)))}.`
+      : `${department.name} ${TAGLINE}.`,
     trail: [HOME_CRUMB],
     href: departmentHref(department.slug),
     tabsLabel: `Categorias de ${department.name}`,
@@ -148,7 +155,6 @@ export type CatalogQuery = {
   brands: string[];
   priceAboveInCents: number | null;
   priceUpToInCents: number | null;
-  onSale: boolean;
   sort: CatalogSort;
   page: number;
 };
@@ -164,14 +170,13 @@ export function toCatalogQuery({ department, category }: CatalogScope, filters: 
     brands: [...new Set(filters.marca)].sort(),
     priceAboveInCents: price?.aboveInCents ?? null,
     priceUpToInCents: price?.upToInCents ?? null,
-    onSale: filters.promocao,
     sort: filters.ordem,
     page: currentPage(filters.pagina),
   };
 }
 
 // A página como os links a abrem (abas, departamentos, menu e paginação), em qualquer ordem: poucas combinações,
-// repetidas por todo visitante. A promoção entra porque é o "Outlet" do menu.
+// repetidas por todo visitante.
 export function isSharedQuery({ sizes, brands, priceAboveInCents, priceUpToInCents }: CatalogQuery): boolean {
   return sizes.length === 0 && brands.length === 0 && priceAboveInCents === null && priceUpToInCents === null;
 }

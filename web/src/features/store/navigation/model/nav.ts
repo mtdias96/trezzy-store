@@ -34,10 +34,11 @@ function toNavDepartment({ id, label, href, categories, shortcuts }: MenuDepartm
     label,
     href,
     allLabel: `Ver tudo em ${label}`,
+    // Departamento sem subcategoria (Tênis) abre sem a seção de categorias.
     sections: [
       { title: 'Categorias', links: categories },
       { title: 'Destaques', links: shortcuts },
-    ],
+    ].filter(({ links: sectionLinks }) => sectionLinks.length > 0),
   };
 }
 
@@ -50,10 +51,6 @@ export function storeNav(departments: readonly MenuDepartment[]): NavEntry[] {
     { kind: 'link', label: 'Drops', href: pendingRoute('/drops'), highlight: true },
     { kind: 'link', label: 'Outlet', href: pendingRoute('/outlet') },
   ];
-}
-
-export function departmentIds(nav: readonly NavEntry[]): string[] {
-  return nav.flatMap((entry) => (entry.kind === 'department' ? [entry.id] : []));
 }
 
 export function toStoreMenu(

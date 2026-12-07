@@ -16,6 +16,10 @@ export class Product {
   readonly brandId: string;
   readonly categoryId: string;
   readonly publishedAt: Date | null;
+  // Cores do mesmo modelo (ADR-018). null: produto sem outras cores.
+  readonly familyId: string | null;
+  // Do catálogo, em ordem: a primeira é a principal.
+  readonly colorIds: readonly string[];
   readonly variants: readonly Product.Variant[];
   // Ids de `media` na ordem da galeria: o primeiro é a capa.
   readonly mediaIds: readonly string[];
@@ -30,6 +34,8 @@ export class Product {
     this.brandId = attr.brandId;
     this.categoryId = attr.categoryId;
     this.publishedAt = attr.publishedAt;
+    this.familyId = attr.familyId;
+    this.colorIds = attr.colorIds;
     this.variants = attr.variants;
     this.mediaIds = attr.mediaIds;
   }
@@ -94,6 +100,8 @@ export namespace Product {
     brandId: string;
     categoryId: string;
     publishedAt: Date | null;
+    familyId: string | null;
+    colorIds: readonly string[];
     variants: readonly Variant[];
     mediaIds: readonly string[];
   };
@@ -105,6 +113,8 @@ export namespace Product {
     status: 'draft' | 'active';
     brandId: string;
     category: { id: string; slug: string; grid: SizeGrid };
+    familyId: string | null;
+    colorIds: readonly string[];
     variants: readonly (Omit<Variant, 'id' | 'sku'> & { sku?: string })[];
     mediaIds: readonly string[];
   };
