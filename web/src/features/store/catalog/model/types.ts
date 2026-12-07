@@ -116,8 +116,13 @@ export type ProductColor = {
   swatch: ColorSwatch | null;
 };
 
-export type ProductColorway = {
+// A cor do catálogo na amostra em círculo: um tom por cor, a principal primeiro.
+export type ProductSwatch = {
   name: string;
+  hexes: string[];
+};
+
+export type ProductColorway = ProductSwatch & {
   href: Route;
   imageUrl: string | null;
   inStock: boolean;
@@ -174,7 +179,7 @@ export type ProductDetail = Omit<ProductSummary, 'imageUrl' | 'hoverImageUrl' | 
   sizes: string[];
   variants: ProductVariant[];
   sizeChart: { headers: string[]; rows: string[][] } | null;
-  colorName: string | null;
+  color: ProductSwatch | null;
   colorways: ProductColorway[];
 };
 

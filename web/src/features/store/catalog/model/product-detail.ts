@@ -1,6 +1,6 @@
 import type { Route } from 'next';
 
-import type { ProductColorway, ProductDetail, SizeOption } from './types';
+import type { ProductColorway, ProductDetail, ProductSwatch, SizeOption } from './types';
 
 const META_DESCRIPTION_LENGTH = 160;
 
@@ -25,9 +25,9 @@ export function initialColorId({ colors, variants }: ProductDetail): string {
   return (inStock ?? colors[0])?.id ?? '';
 }
 
-// O seletor de cores do modelo: só com outra cor visível na vitrine e com o nome da cor deste produto.
-export function colorwayPicker({ colorName, colorways }: ProductDetail): { colorName: string; colorways: ProductColorway[] } | null {
-  return colorName !== null && colorways.length > 1 ? { colorName, colorways } : null;
+// O seletor de cores do modelo: só com outra cor visível na vitrine e com a cor deste produto.
+export function colorwayPicker({ color, colorways }: ProductDetail): { color: ProductSwatch; colorways: ProductColorway[] } | null {
+  return color !== null && colorways.length > 1 ? { color, colorways } : null;
 }
 
 // Com o seletor do modelo, a cor já aparece nele: a escolha entre as cores das variantes só fica quando há mais de uma.

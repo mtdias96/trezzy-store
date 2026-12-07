@@ -37,7 +37,7 @@ export function ProductDetailView({ product, sizeChart, purchase, shipping, revi
         </div>
         <div className="flex flex-col gap-7 lg:col-span-5">
           <ProductSummary product={product} />
-          {picker ? <ColorwayPicker colorName={picker.colorName} colorways={picker.colorways} /> : null}
+          {picker ? <ColorwayPicker color={picker.color} colorways={picker.colorways} /> : null}
           {purchase}
           {shipping}
           <ProductInfoTabs product={product} sizeChart={sizeChart} />

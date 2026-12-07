@@ -34,7 +34,7 @@ const product: ProductDetail = {
     { id: 'branco-p', colorId: 'branco', size: 'P', inStock: true },
   ],
   sizeChart: null,
-  colorName: null,
+  color: null,
   colorways: [],
 };
 

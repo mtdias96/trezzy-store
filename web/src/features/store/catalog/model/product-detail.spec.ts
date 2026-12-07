@@ -36,7 +36,7 @@ const product: ProductDetail = {
     { id: 'branco-m', colorId: 'branco', size: 'M', inStock: false },
   ],
   sizeChart: null,
-  colorName: null,
+  color: null,
   colorways: [],
 };
 
@@ -61,25 +61,26 @@ describe('initialColorId', () => {
 });
 
 describe('colorwayPicker and showsColorChoice', () => {
-  const colorway = (name: string, current = false) => ({ name, href: '/' as const, imageUrl: null, inStock: true, current });
+  const swatch = (name: string) => ({ name, hexes: [`#${name.length.toString().padStart(6, '0')}`] });
+  const colorway = (name: string, current = false) => ({ ...swatch(name), href: '/' as const, imageUrl: null, inStock: true, current });
   const single = { ...product, colors: [{ id: 'preto', name: 'Preto', swatch: 'black' as const }] };
 
   it('shows the model picker with another visible color, and then hides the single variant color', () => {
-    const linked = { ...single, colorName: 'Reflective Black', colorways: [colorway('2 Tone Grey'), colorway('Reflective Black', true)] };
+    const linked = { ...single, color: swatch('Preto'), colorways: [colorway('Cinza'), colorway('Preto', true)] };
 
-    expect(colorwayPicker(linked)).toEqual({ colorName: 'Reflective Black', colorways: linked.colorways });
+    expect(colorwayPicker(linked)).toEqual({ color: swatch('Preto'), colorways: linked.colorways });
     expect(showsColorChoice(linked)).toBe(false);
   });
 
   it('has no picker with the current color alone, keeping the variant color', () => {
-    const alone = { ...single, colorName: 'Reflective Black', colorways: [colorway('Reflective Black', true)] };
+    const alone = { ...single, color: swatch('Preto'), colorways: [colorway('Preto', true)] };
 
     expect(colorwayPicker(alone)).toBeNull();
     expect(showsColorChoice(alone)).toBe(true);
   });
 
   it('keeps the choice between variant colors, with or without the model picker', () => {
-    const linked = { ...product, colorName: 'Preto', colorways: [colorway('Preto', true), colorway('Branco')] };
+    const linked = { ...product, color: swatch('Preto'), colorways: [colorway('Preto', true), colorway('Branco')] };
 
     expect(showsColorChoice(product)).toBe(true);
     expect(showsColorChoice(linked)).toBe(true);

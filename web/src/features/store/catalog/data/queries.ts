@@ -238,7 +238,7 @@ export async function getPriceBands(): Promise<PriceBand[]> {
 // Nomes da taxonomia na trilha. Produto de uma categoria que a vitrine não mostra responde como inexistente. Sem
 // avaliações, composição e tabela de medidas na API, a página sai sem essas partes.
 function toProductDetail(product: ProductDetailDto): ProductDetail | null {
-  const { id, slug, title, description, brandName, categorySlug, imageUrls, sizes, variants, colorName, colorways, ...prices } = product;
+  const { id, slug, title, description, brandName, categorySlug, imageUrls, sizes, variants, color, colorways, ...prices } = product;
   const place = findCategoryPlace(categorySlug);
 
   if (!place) {
@@ -268,9 +268,10 @@ function toProductDetail(product: ProductDetailDto): ProductDetail | null {
     sizes,
     variants: variants.map(({ id: variantId, color, size, inStock }) => ({ id: variantId, colorId: color, size, inStock })),
     sizeChart: null,
-    colorName,
-    colorways: colorways.map(({ slug: colorwaySlug, colorName: name, coverUrl, inStock, current }) => ({
+    color,
+    colorways: colorways.map(({ slug: colorwaySlug, color: { name, hexes }, coverUrl, inStock, current }) => ({
       name,
+      hexes,
       href: productHref(colorwaySlug),
       imageUrl: coverUrl,
       inStock,
