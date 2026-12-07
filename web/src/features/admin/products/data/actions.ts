@@ -3,12 +3,19 @@
 import { revalidateTag } from 'next/cache';
 import * as z from 'zod';
 
-import { colorwaySchema, mediaIdSchema, mediaUploadSchema, productCreateSchema } from '@/features/admin/products/model/schema';
+import { colorCreateSchema, colorwaySchema, mediaIdSchema, mediaUploadSchema, productCreateSchema } from '@/features/admin/products/model/schema';
+import type { CatalogColor } from '@/features/admin/products/model/types';
 import { requireAdminSession } from '@/features/shared/auth/session/session';
 import type { ActionResult } from '@/lib/action-result';
 import { HttpError, isRequestFailure } from '@/lib/http';
 
-import { confirmMediaUpload, createMediaUpload, createProduct as createProductRequest, setProductColorway } from './api';
+import {
+  confirmMediaUpload,
+  createColor as createColorRequest,
+  createMediaUpload,
+  createProduct as createProductRequest,
+  setProductColorway,
+} from './api';
 
 const UPLOAD_UNAVAILABLE = 'Não foi possível enviar a foto agora. Tente de novo em instantes.';
 
@@ -56,6 +63,8 @@ export async function finishMediaUpload(mediaId: unknown): Promise<ActionResult>
   }
 }
 
+type ActionFailure = Extract<ActionResult, { ok: false }>;
+
 const SAVE_UNAVAILABLE = 'Não foi possível salvar agora. Tente de novo em instantes.';
 const REVIEW_FIELDS = 'Revise os campos destacados.';
 
@@ -77,9 +86,14 @@ const API_MESSAGES: Record<string, string> = {
   'Product not found.': 'Produto não encontrado.',
   'A product cannot be linked to itself.': 'Escolha outro produto: este é o próprio.',
   'Must be a product of the same brand and category.': 'Escolha um produto da mesma marca e categoria.',
-  'The linked product has no color name yet.': 'Esse produto ainda não tem nome de cor: dê um nome a ele primeiro.',
-  'Required for a product linked to other colors.': 'Informe o nome da cor: ele aparece no seletor da loja.',
-  'Another color of this model already has this name.': 'Outra cor deste modelo já tem esse nome.',
+  'The linked product has no color yet.': 'Esse produto ainda não tem cor: escolha a cor dele primeiro.',
+  'Required for a product linked to other colors.': 'Escolha a cor: ela aparece no seletor da loja.',
+  'Another product of this model already has this color.': 'Outra cor deste modelo já é essa.',
+  'Color not found.': 'Cor não encontrada: escolha de novo.',
+  'Color is inactive.': 'Cor desativada: escolha outra.',
+  'Color is repeated in this product.': 'Cor repetida neste produto.',
+  'A product has at most 2 colors.': 'Use até 2 cores.',
+  'A color with this name already exists.': 'Já existe uma cor com esse nome: escolha-a na lista.',
 };
 
 // O `Size must be one of: …` leva a grade no fim do texto.
@@ -96,7 +110,8 @@ const CONFLICT_MESSAGES: Record<string, string> = {
   'A product with this title was just created.': 'Outro cadastro com esse título acabou de ser salvo. Troque o título e salve de novo.',
   'SKU already in use.': 'Um dos SKUs acabou de ser usado em outro produto. Troque o SKU e salve de novo.',
   'A photo is already in use by another product.': 'Uma das fotos acabou de ser usada em outro produto. Troque a foto e salve de novo.',
-  'Another color of this model already has this name.': 'Outra cor deste modelo acabou de receber esse nome. Troque o nome e salve de novo.',
+  'Another product of this model already has this color.': 'Outra cor deste modelo acabou de ser salva com essa cor. Troque a cor e salve de novo.',
+  'A color with this name was just created.': 'Essa cor acabou de ser criada. Feche e escolha-a na lista.',
 };
 
 const apiConflictSchema = z.object({ error: z.object({ code: z.literal('CONFLICT'), message: z.string() }) });
@@ -118,7 +133,7 @@ function toFieldErrors(issues: readonly { field: string; error: string }[]): Par
   return fieldErrors;
 }
 
-function invalidInput(error: z.ZodError): ActionResult {
+function invalidInput(error: z.ZodError): ActionFailure {
   return {
     ok: false,
     error: REVIEW_FIELDS,
@@ -126,7 +141,7 @@ function invalidInput(error: z.ZodError): ActionResult {
   };
 }
 
-function apiFailure(error: unknown): ActionResult {
+function apiFailure(error: unknown): ActionFailure {
   const validation = error instanceof HttpError ? apiValidationSchema.safeParse(error.payload) : null;
 
   if (validation?.success) {
@@ -202,4 +217,27 @@ export async function setColorway(productId: unknown, input: unknown): Promise<A
   revalidateTag('catalog', 'max');
 
   return { ok: true, data: undefined };
+}
+
+// "+ Nova cor": devolve a cor criada, que o formulário já escolhe sem recarregar o catálogo.
+export async function createColor(input: unknown): Promise<ActionResult<CatalogColor>> {
+  const parsed = colorCreateSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return invalidInput(parsed.error);
+  }
+
+  await requireAdminSession();
+
+  try {
+    const { id } = await createColorRequest(parsed.data);
+
+    return { ok: true, data: { id, ...parsed.data, active: true } };
+  } catch (error) {
+    if (!isRequestFailure(error)) {
+      throw error;
+    }
+
+    return apiFailure(error);
+  }
 }

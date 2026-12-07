@@ -33,7 +33,8 @@ export type ProductDetail = {
   brandId: string;
   categoryId: string;
   sizeGrid: SizeGridId;
-  colorName: string | null;
+  // Do catálogo, a cor principal primeiro. Vazia: produto sem cor.
+  colorIds: readonly string[];
   // As outras cores do mesmo modelo, sem o próprio produto.
   colorways: readonly ProductColorway[];
   media: readonly ProductMediaFile[];
@@ -44,7 +45,7 @@ export type ProductDetail = {
 export type ProductColorway = {
   id: string;
   title: string;
-  colorName: string | null;
+  colorIds: readonly string[];
   status: ProductStatus;
   coverUrl: string | null;
 };
@@ -52,9 +53,17 @@ export type ProductColorway = {
 export type ColorwayCandidate = {
   id: string;
   title: string;
-  colorName: string | null;
+  colorIds: readonly string[];
   brandId: string;
   categoryId: string;
+};
+
+// Uma cor do catálogo (GET /admin/colors). Inativa não entra em produto novo, mas o produto que já a tem a mostra.
+export type CatalogColor = {
+  id: string;
+  name: string;
+  hex: string;
+  active: boolean;
 };
 
 // O produto na lista: sem descrição e sem galeria, só com a capa.

@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 
-import { getProduct, listBrands, listCategories, listColorwayCandidates } from '@/features/admin/products/data/queries';
+import { getProduct, listBrands, listCategories, listColors, listColorwayCandidates } from '@/features/admin/products/data/queries';
 
 import { ProductFormContainer } from './product-form-container';
 
@@ -10,11 +10,12 @@ type ProductEditContainerProps = {
 
 export async function ProductEditContainer({ params }: ProductEditContainerProps) {
   const { id } = await params;
-  const [product, brands, categories, colorwayCandidates] = await Promise.all([
+  const [product, brands, categories, colorwayCandidates, colors] = await Promise.all([
     getProduct(id),
     listBrands(),
     listCategories(),
     listColorwayCandidates(),
+    listColors(),
   ]);
 
   if (!product) {
@@ -28,6 +29,7 @@ export async function ProductEditContainer({ params }: ProductEditContainerProps
       brands={brands}
       categories={categories}
       colorwayCandidates={colorwayCandidates}
+      colors={colors}
     />
   );
 }

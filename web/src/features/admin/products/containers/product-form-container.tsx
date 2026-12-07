@@ -7,12 +7,13 @@ import { ProductColorwayFields } from '@/features/admin/products/components/colo
 import { ProductEditor } from '@/features/admin/products/components/editor/product-editor';
 import { ProductMedia } from '@/features/admin/products/components/media/product-media';
 import { ProductVariantsFields } from '@/features/admin/products/components/variants/product-variants-fields';
-import { createProduct, setColorway } from '@/features/admin/products/data/actions';
+import { createColor, createProduct, setColorway } from '@/features/admin/products/data/actions';
 import { uploadProductImage } from '@/features/admin/products/data/upload';
 import { useMediaUploads } from '@/features/admin/products/hooks/use-media-uploads';
-import { colorCopyDefaults } from '@/features/admin/products/model/colorway';
+import { colorCopyDefaults, colorName } from '@/features/admin/products/model/colorway';
 import type { MediaItem } from '@/features/admin/products/model/media';
 import {
+  type ColorCreateInput,
   type ProductCreateInput,
   type ProductFormInput,
   productFormSchema,
@@ -21,6 +22,7 @@ import {
   toProductCreateInput,
 } from '@/features/admin/products/model/schema';
 import type {
+  CatalogColor,
   CategoryOption,
   ColorwayCandidate,
   ProductDetail,
@@ -38,6 +40,7 @@ type ProductFormContainerProps = {
   brands: readonly SelectOption[];
   categories: readonly CategoryOption[];
   colorwayCandidates: readonly ColorwayCandidate[];
+  colors: readonly CatalogColor[];
 };
 
 function toMediaItem({ id, url }: ProductMediaFile): MediaItem {
@@ -53,7 +56,8 @@ function toFormDefaults(product?: ProductDetail): ProductFormInput {
     active: product ? product.status === 'active' : true,
     brandId: product?.brandId ?? '',
     categoryId: product?.categoryId ?? '',
-    colorName: product?.colorName ?? '',
+    // A primeira linha vazia é o produto sem cor.
+    colorIds: product && product.colorIds.length > 0 ? [...product.colorIds] : [''],
     // Qualquer cor da família serve: ligar a ela mantém o produto onde está.
     familyOf: product?.colorways[0]?.id ?? '',
     basePriceInCents: prices.length > 0 ? Math.min(...prices) : 0,
@@ -92,12 +96,14 @@ function mediaErrors(
   });
 }
 
-export function ProductFormContainer({ product, modelOf, brands, categories, colorwayCandidates }: ProductFormContainerProps) {
+export function ProductFormContainer({ product, modelOf, brands, categories, colorwayCandidates, colors: initialColors }: ProductFormContainerProps) {
   const form = useForm<ProductFormInput, unknown, ProductFormValues>({
     resolver: zodResolver(productFormSchema),
     defaultValues: !product && modelOf ? colorCopyDefaults(modelOf) : toFormDefaults(product),
   });
   const [colorwayResult, setColorwayResult] = useState<ActionResult | null>(null);
+  // A cor criada no "+ Nova cor" entra na lista sem recarregar a página.
+  const [colors, setColors] = useState(initialColors);
   const [isSavingColorway, startColorwaySave] = useTransition();
   const { items, rejections, addFiles, remove, reorder, clear } = useMediaUploads(
     uploadProductImage,
@@ -177,7 +183,7 @@ export function ProductFormContainer({ product, modelOf, brands, categories, col
 
   function saveColorway(productId: string) {
     startColorwaySave(async () => {
-      if (!(await form.trigger(['colorName', 'familyOf']))) {
+      if (!(await form.trigger(['colorIds', 'familyOf']))) {
         return;
       }
 
@@ -187,7 +193,7 @@ export function ProductFormContainer({ product, modelOf, brands, categories, col
       setColorwayResult(result);
 
       if (result.ok) {
-        form.resetField('colorName', { defaultValue: values.colorName });
+        form.resetField('colorIds', { defaultValue: values.colorIds });
         form.resetField('familyOf', { defaultValue: values.familyOf });
         router.refresh();
 
@@ -196,6 +202,16 @@ export function ProductFormContainer({ product, modelOf, brands, categories, col
 
       applyFieldErrors(form.setError, result.fieldErrors ?? {});
     });
+  }
+
+  async function addColor(input: ColorCreateInput) {
+    const result = await createColor(input);
+
+    if (result.ok) {
+      setColors((current) => [...current, result.data]);
+    }
+
+    return result;
   }
 
   // O botão anuncia ⌘S: o atalho salva com os mesmos bloqueios do botão, e não abre o "Salvar página" do navegador.
@@ -238,6 +254,9 @@ export function ProductFormContainer({ product, modelOf, brands, categories, col
           colorway={(
             <ProductColorwayFields
               candidates={colorwayCandidates}
+              colors={colors}
+              onCreateColor={addColor}
+              copyOf={!product && modelOf ? { title: modelOf.title, colorName: colorName(modelOf.colorIds, colors) } : undefined}
               editing={product
                 ? {
                     productId: product.id,

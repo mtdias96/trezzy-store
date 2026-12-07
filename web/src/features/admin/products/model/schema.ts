@@ -1,5 +1,8 @@
 import * as z from 'zod';
 
+import { HEX_COLOR } from '@/lib/color';
+
+import { PRODUCT_MAX_COLORS } from './colorway';
 import { MEDIA_ACCEPTED_TYPES, MEDIA_MAX_BYTES, PRODUCT_MAX_MEDIA } from './media';
 
 // Os mesmos limites da tabela `media` da API: o pedido de upload é recusado antes de chegar a ela.
@@ -28,10 +31,44 @@ const skuSchema = z
   .max(64, 'Use até 64 caracteres.')
   .regex(/^([A-Z0-9]+(-[A-Z0-9]+)*)?$/, 'Use letras, números e hífens.');
 
-const colorNameSchema = z.string().trim().max(60, 'Use até 60 caracteres.');
-const COLOR_NAME_REQUIRED = 'Informe o nome da cor: ele aparece no seletor da loja.';
+const COLOR_REQUIRED = 'Escolha a cor: ela aparece no seletor da loja.';
+const COLOR_REPEATED = 'Cor repetida neste produto.';
 
-const namedWhenLinked = ({ colorName, familyOf }: { colorName: string; familyOf: string }) => familyOf === '' || colorName !== '';
+// Uma linha por cor, a principal primeiro. A primeira vazia e sozinha é o produto sem cor.
+const colorSlotsSchema = z
+  .array(z.string())
+  .max(PRODUCT_MAX_COLORS)
+  .superRefine((colorIds, ctx) => {
+    const seen = new Set<string>();
+
+    colorIds.forEach((colorId, index) => {
+      if (colorId === '') {
+        if (colorIds.length > 1) {
+          ctx.addIssue({ code: 'custom', path: [index], message: 'Escolha a cor ou remova a linha.' });
+        }
+
+        return;
+      }
+
+      if (seen.has(colorId)) {
+        ctx.addIssue({ code: 'custom', path: [index], message: COLOR_REPEATED });
+      }
+
+      seen.add(colorId);
+    });
+  });
+
+const coloredWhenLinked = ({ colorIds, familyOf }: { colorIds: readonly string[]; familyOf: string | null }) =>
+  familyOf === null || familyOf === '' || colorIds.some((colorId) => colorId !== '');
+
+const colorIdsSchema = z
+  .array(z.uuid())
+  .max(PRODUCT_MAX_COLORS)
+  .refine((colorIds) => new Set(colorIds).size === colorIds.length, COLOR_REPEATED);
+
+function toColorIds(colorSlots: readonly string[]): string[] {
+  return colorSlots.filter((colorId) => colorId !== '');
+}
 
 export const productFormSchema = z.object({
   title: z.string().trim().min(1, 'Informe o título.').max(120, 'Use até 120 caracteres.').refine(hasLetterOrNumber, TITLE_NEEDS_TEXT),
@@ -39,7 +76,7 @@ export const productFormSchema = z.object({
   active: z.boolean(),
   brandId: z.string().min(1, 'Escolha a marca.'),
   categoryId: z.string().min(1, 'Escolha a categoria.'),
-  colorName: colorNameSchema,
+  colorIds: colorSlotsSchema,
   // Id de um produto da mesma marca e categoria, ou '' para produto sem outras cores.
   familyOf: z.string(),
   basePriceInCents: z.number().int().nonnegative(),
@@ -54,7 +91,7 @@ export const productFormSchema = z.object({
     }))
     .min(1, 'Gere pelo menos uma variante.')
     .max(100, 'Use até 100 variantes.'),
-}).refine(namedWhenLinked, { path: ['colorName'], message: COLOR_NAME_REQUIRED });
+}).refine(coloredWhenLinked, { path: ['colorIds', 0], message: COLOR_REQUIRED });
 
 export type ProductFormInput = z.input<typeof productFormSchema>;
 export type ProductFormValues = z.output<typeof productFormSchema>;
@@ -67,7 +104,7 @@ export const productCreateSchema = z
     status: z.enum(['draft', 'active']),
     brandId: z.uuid('Escolha a marca.'),
     categoryId: z.uuid('Escolha a categoria.'),
-    colorName: colorNameSchema.min(1).nullable(),
+    colorIds: colorIdsSchema,
     familyOf: z.uuid().nullable(),
     variants: z
       .array(z.object({
@@ -86,7 +123,7 @@ export const productCreateSchema = z
     path: ['mediaIds'],
     message: 'Produto ativo precisa de pelo menos uma foto.',
   })
-  .refine(({ colorName, familyOf }) => familyOf === null || colorName !== null, { path: ['colorName'], message: COLOR_NAME_REQUIRED });
+  .refine(coloredWhenLinked, { path: ['colorIds'], message: COLOR_REQUIRED });
 
 export type ProductCreateInput = z.infer<typeof productCreateSchema>;
 
@@ -97,7 +134,7 @@ export function toProductCreateInput(values: ProductFormValues, mediaIds: readon
     status: values.active ? 'active' : 'draft',
     brandId: values.brandId,
     categoryId: values.categoryId,
-    colorName: values.colorName === '' ? null : values.colorName,
+    colorIds: toColorIds(values.colorIds),
     familyOf: values.familyOf === '' ? null : values.familyOf,
     variants: values.variants.map(({ size, color, sku, priceInCents, stock, active }) => ({
       size,
@@ -114,14 +151,22 @@ export function toProductCreateInput(values: ProductFormValues, mediaIds: readon
 // O corpo do PUT /admin/products/{id}/colorway.
 export const colorwaySchema = z
   .object({
-    colorName: colorNameSchema.min(1).nullable(),
+    colorIds: colorIdsSchema,
     // null: o produto sai da família (ou continua sem uma).
     familyOf: z.uuid().nullable(),
   })
-  .refine(({ colorName, familyOf }) => familyOf === null || colorName !== null, { path: ['colorName'], message: COLOR_NAME_REQUIRED });
+  .refine(coloredWhenLinked, { path: ['colorIds'], message: COLOR_REQUIRED });
 
 export type ColorwayInput = z.infer<typeof colorwaySchema>;
 
-export function toColorwayInput({ colorName, familyOf }: Pick<ProductFormValues, 'colorName' | 'familyOf'>): ColorwayInput {
-  return { colorName: colorName === '' ? null : colorName, familyOf: familyOf === '' ? null : familyOf };
+export function toColorwayInput({ colorIds, familyOf }: Pick<ProductFormValues, 'colorIds' | 'familyOf'>): ColorwayInput {
+  return { colorIds: toColorIds(colorIds), familyOf: familyOf === '' ? null : familyOf };
 }
+
+// O corpo do POST /admin/colors ("+ Nova cor"): o nome e o tom do seletor do navegador.
+export const colorCreateSchema = z.object({
+  name: z.string().trim().min(1, 'Informe o nome da cor.').max(40, 'Use até 40 caracteres.'),
+  hex: z.string().toLowerCase().regex(HEX_COLOR, 'Escolha o tom.'),
+});
+
+export type ColorCreateInput = z.infer<typeof colorCreateSchema>;

@@ -1,4 +1,4 @@
-import { getProduct, listBrands, listCategories, listColorwayCandidates } from '@/features/admin/products/data/queries';
+import { getProduct, listBrands, listCategories, listColors, listColorwayCandidates } from '@/features/admin/products/data/queries';
 
 import { ProductFormContainer } from './product-form-container';
 
@@ -9,10 +9,11 @@ type ProductNewContainerProps = {
 // ?modelo={id}: "Cadastrar outra cor" desse produto. Id que não existe abre o cadastro vazio.
 export async function ProductNewContainer({ searchParams }: ProductNewContainerProps) {
   const { modelo } = await searchParams;
-  const [brands, categories, colorwayCandidates, modelOf] = await Promise.all([
+  const [brands, categories, colorwayCandidates, colors, modelOf] = await Promise.all([
     listBrands(),
     listCategories(),
     listColorwayCandidates(),
+    listColors(),
     typeof modelo === 'string' && modelo !== '' ? getProduct(modelo) : null,
   ]);
 
@@ -23,6 +24,7 @@ export async function ProductNewContainer({ searchParams }: ProductNewContainerP
       brands={brands}
       categories={categories}
       colorwayCandidates={colorwayCandidates}
+      colors={colors}
     />
   );
 }
