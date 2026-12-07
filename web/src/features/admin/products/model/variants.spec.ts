@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ProductVariant } from './types';
-import { generateVariants, normalizeColor, summarizeVariants, variantsOutsideGrid } from './variants';
+import { generateVariants, summarizeVariants, variantsOutsideGrid } from './variants';
 
 function variant(stock: number, priceInCents = 10000, active = true): ProductVariant {
   return { id: `v${stock}-${priceInCents}`, size: 'M', color: 'preto', sku: 'SKU', priceInCents, stock, active };
@@ -44,29 +44,15 @@ describe('summarizeVariants', () => {
 });
 
 describe('generateVariants', () => {
-  it('crosses each color with each size, at the base price and with no stock', () => {
-    expect(generateVariants(['P', 'M'], ['preto', 'branco'], 14990, [])).toEqual([
-      { size: 'P', color: 'preto', sku: '', priceInCents: 14990, stock: 0, active: true },
-      { size: 'M', color: 'preto', sku: '', priceInCents: 14990, stock: 0, active: true },
-      { size: 'P', color: 'branco', sku: '', priceInCents: 14990, stock: 0, active: true },
-      { size: 'M', color: 'branco', sku: '', priceInCents: 14990, stock: 0, active: true },
+  it('makes one variant per size, without a color, at the base price and with no stock', () => {
+    expect(generateVariants(['P', 'M'], 14990, [])).toEqual([
+      { size: 'P', color: '', sku: '', priceInCents: 14990, stock: 0, active: true },
+      { size: 'M', color: '', sku: '', priceInCents: 14990, stock: 0, active: true },
     ]);
   });
 
-  it('uses an empty color when none was chosen', () => {
-    expect(generateVariants(['U'], [], 5990, []).map(({ size, color }) => ({ size, color }))).toEqual([{ size: 'U', color: '' }]);
-  });
-
-  it('skips the combinations the list already has', () => {
-    const existing = [{ size: 'P', color: 'preto' }];
-
-    expect(generateVariants(['P', 'M'], ['preto'], 100, existing).map(({ size }) => size)).toEqual(['M']);
-  });
-});
-
-describe('normalizeColor', () => {
-  it('stores the color the way the API keeps it', () => {
-    expect(normalizeColor('  Cinza Mescla ')).toBe('cinza mescla');
+  it('skips the sizes the list already has, even on an old row with a color', () => {
+    expect(generateVariants(['P', 'M'], 100, [{ size: 'P' }]).map(({ size }) => size)).toEqual(['M']);
   });
 });
 
