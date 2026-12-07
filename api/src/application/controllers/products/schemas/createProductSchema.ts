@@ -1,6 +1,7 @@
 import * as z from 'zod';
 
 import { slugify } from '@shared/utils/slugify';
+import { idSchema } from '@application/contracts/idSchema';
 import { PRODUCT_MAX_MEDIA } from '@application/entities/Product';
 
 const PG_INTEGER_MAX = 2_147_483_647;
@@ -39,7 +40,7 @@ export const createProductSchema = z.object({
   categoryId: z.uuid(),
   colorName: colorNameSchema,
   // Um produto da mesma marca e categoria: o novo entra na família de cores dele.
-  familyOf: z.uuid().transform((productId) => productId.toLowerCase()).nullable().default(null),
+  familyOf: idSchema.nullable().default(null),
   variants: z
     .array(variantSchema)
     .min(1)
@@ -65,9 +66,8 @@ export const createProductSchema = z.object({
       });
     }),
   // A ordem é a da galeria: o primeiro é a capa.
-  // Minúsculas: o use case procura cada id no que o Postgres devolve, que vem sempre em minúsculas.
   mediaIds: z
-    .array(z.uuid().transform((mediaId) => mediaId.toLowerCase()))
+    .array(idSchema)
     .max(PRODUCT_MAX_MEDIA)
     .default([])
     .superRefine((mediaIds, ctx) => {
