@@ -87,8 +87,6 @@ export const products = pgTable('products', {
   publishedAt: timestamp({ withTimezone: true }),
   // Cores do mesmo modelo. A API só liga produtos da mesma marca e categoria.
   familyId: uuid().references(() => productFamilies.id, { onDelete: 'set null' }),
-  // Sai na 0005, depois que a API passa a ler o colorId.
-  colorName: text(),
   // A cor do produto, obrigatória em produto com família. A segunda é para peça de duas cores.
   colorId: uuid().references(() => colors.id, { onDelete: 'restrict' }),
   secondaryColorId: uuid().references(() => colors.id, { onDelete: 'restrict' }),

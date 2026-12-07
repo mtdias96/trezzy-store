@@ -36,6 +36,13 @@
       "when": 1794674752179,
       "tag": "0004_add_color_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794674753071,
+      "tag": "0005_drop_product_color_name",
+      "breakpoints": true
     }
   ]
 }
