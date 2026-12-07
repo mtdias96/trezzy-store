@@ -346,7 +346,7 @@ export class ProductRepository {
         categorySlug: categories.slug,
         grid: categories.grid,
         familyId: products.familyId,
-        colorName: products.colorName,
+        ...colorColumns,
         priceInCents: storefrontPrice,
       })
       .from(products)
@@ -365,7 +365,7 @@ export class ProductRepository {
     ]);
 
     return {
-      ...row,
+      ...withColorIds(row),
       variants: (variantsByProduct.get(row.id) ?? []).filter(({ active }) => active),
       mediaKeys: mediaKeysByProduct.get(row.id) ?? [],
     };
@@ -377,7 +377,7 @@ export class ProductRepository {
       .select({
         id: products.id,
         slug: products.slug,
-        colorName: products.colorName,
+        ...colorColumns,
         inStock: sql<boolean>`exists (select 1 from ${productVariants} where ${productVariants.productId} = ${products.id} and ${productVariants.active} and ${productVariants.stock} > 0)`,
       })
       .from(products)
@@ -386,7 +386,7 @@ export class ProductRepository {
       .where(and(eq(products.familyId, familyId), storefrontVisible));
     const covers = await this.findMediaKeysByProduct(rows.map(({ id }) => id));
 
-    return rows.map(({ id, ...row }) => ({ ...row, coverKey: covers.get(id)?.[0] ?? null }));
+    return rows.map(({ id, ...row }) => ({ ...withColorIds(row), coverKey: covers.get(id)?.[0] ?? null }));
   }
 
   private storefrontWhere(
@@ -523,12 +523,13 @@ export namespace ProductRepository {
     description: string;
     categorySlug: string;
     familyId: string | null;
-    colorName: string | null;
+    colorIds: string[];
   };
 
+  // colorIds nunca é vazia: produto em família tem cor (products_family_color_check).
   export type StorefrontColorway = {
     slug: string;
-    colorName: string | null;
+    colorIds: string[];
     coverKey: string | null;
     inStock: boolean;
   };
