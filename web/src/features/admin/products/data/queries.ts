@@ -2,14 +2,16 @@ import 'server-only';
 
 import { toProductListItem } from '@/features/admin/products/model/list';
 import type {
+  CatalogColor,
   CategoryOption,
+  ColorwayCandidate,
   ProductDetail,
   ProductListItem,
   SelectOption,
 } from '@/features/admin/products/model/types';
 import { requireAdminSession } from '@/features/shared/auth/session/session';
 
-import { fetchBrands, fetchCategories, fetchProduct, fetchProducts } from './api';
+import { fetchBrands, fetchCategories, fetchColors, fetchProduct, fetchProducts } from './api';
 
 export async function listBrands(): Promise<SelectOption[]> {
   await requireAdminSession();
@@ -42,4 +44,16 @@ export async function getProduct(id: string): Promise<ProductDetail | null> {
   }
 
   return { ...product, sizeGrid: categories.find(({ value }) => value === product.categoryId)?.grid ?? 'one' };
+}
+
+export async function listColorwayCandidates(): Promise<ColorwayCandidate[]> {
+  await requireAdminSession();
+
+  return (await fetchProducts()).map(({ id, title, colorIds, brandId, categoryId }) => ({ id, title, colorIds, brandId, categoryId }));
+}
+
+export async function listColors(): Promise<CatalogColor[]> {
+  await requireAdminSession();
+
+  return fetchColors();
 }

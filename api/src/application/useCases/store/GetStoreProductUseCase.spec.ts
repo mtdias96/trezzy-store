@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { ErrorCode } from '@application/errors/ErrorCode';
+import type { ColorRepository } from '@infra/database/repositories/ColorRepository';
 import type { ProductRepository } from '@infra/database/repositories/ProductRepository';
 import type { MediaStorageGateway } from '@infra/gateways/MediaStorageGateway';
 
@@ -24,17 +25,31 @@ const detail: ProductRepository.StorefrontDetail = {
   brandName: 'Vans',
   categorySlug: 'tenis',
   grid: 'num',
+  familyId: null,
+  colorIds: [],
   priceInCents: 58_700,
   variants: [variant('b-41', '41', 'branco', 0), variant('p-40', '40', 'preto', 2), variant('b-38', '38', 'branco', 0)],
   mediaKeys: ['uploads/a.webp', 'uploads/b.webp'],
 };
 
-function makeSut(product: ProductRepository.StorefrontDetail | null) {
-  const productRepository = { findStorefrontBySlug: vi.fn<ProductRepository['findStorefrontBySlug']>().mockResolvedValue(product) };
+function makeSut(product: ProductRepository.StorefrontDetail | null, colorways: ProductRepository.StorefrontColorway[] = []) {
+  const productRepository = {
+    findStorefrontBySlug: vi.fn<ProductRepository['findStorefrontBySlug']>().mockResolvedValue(product),
+    findStorefrontColorways: vi.fn<ProductRepository['findStorefrontColorways']>().mockResolvedValue(colorways),
+  };
+  const catalog = [
+    { id: 'c-black', name: 'Preto', hex: '#111014', active: true },
+    { id: 'c-green', name: 'Verde', hex: '#0f6b37', active: true },
+    { id: 'c-grey', name: 'Cinza', hex: '#c6c1d1', active: true },
+  ];
+  const colorRepository = {
+    findByIds: vi.fn<ColorRepository['findByIds']>((ids) => Promise.resolve(new Map(catalog.filter(({ id }) => ids.includes(id)).map((color) => [color.id, color])))),
+  };
   const mediaStorageGateway = { getPublicUrl: (key: string) => `https://cdn.test/${key}` };
 
   return new GetStoreProductUseCase(
     productRepository as unknown as ProductRepository,
+    colorRepository as unknown as ColorRepository,
     mediaStorageGateway as unknown as MediaStorageGateway,
   );
 }
@@ -60,6 +75,8 @@ describe('GetStoreProductUseCase', () => {
         { id: 'b-41', color: 'branco', size: '41', inStock: false },
         { id: 'p-40', color: 'preto', size: '40', inStock: true },
       ],
+      color: null,
+      colorways: [],
     });
   });
 
@@ -67,5 +84,26 @@ describe('GetStoreProductUseCase', () => {
     const sut = makeSut(null);
 
     await expect(sut.execute({ slug: 'rascunho' })).rejects.toMatchObject({ code: ErrorCode.NOT_FOUND });
+  });
+
+  it('names a two-color product by its base colors and lists the model colors in alphabetical order', async () => {
+    const sut = makeSut({ ...detail, familyId: 'family-1', colorIds: ['c-black', 'c-green'] }, [
+      { slug: 'old-skool', colorIds: ['c-black', 'c-green'], coverKey: 'uploads/black.webp', inStock: true },
+      { slug: 'old-skool-grey', colorIds: ['c-grey'], coverKey: null, inStock: false },
+    ]);
+
+    const product = await sut.execute({ slug: 'old-skool' });
+
+    expect(product.color).toEqual({ name: 'Preto/Verde', hexes: ['#111014', '#0f6b37'] });
+    expect(product.colorways).toEqual([
+      { slug: 'old-skool-grey', color: { name: 'Cinza', hexes: ['#c6c1d1'] }, coverUrl: null, inStock: false, current: false },
+      {
+        slug: 'old-skool',
+        color: { name: 'Preto/Verde', hexes: ['#111014', '#0f6b37'] },
+        coverUrl: 'https://cdn.test/uploads/black.webp',
+        inStock: true,
+        current: true,
+      },
+    ]);
   });
 });

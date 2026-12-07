@@ -1,6 +1,7 @@
 import { and, asc, count, countDistinct, desc, eq, gt, inArray, like, ne, or, type SQL, sql } from 'drizzle-orm';
 
 import { Injectable } from '@kernel/decorators/Injectable';
+import type { ColorwayProduct } from '@application/entities/colorway';
 import type { Product } from '@application/entities/Product';
 import type { SizeGrid } from '@application/entities/sizeGrids';
 import { ApplicationError } from '@application/errors/ApplicationError';
@@ -26,7 +27,33 @@ const CONCURRENT_CONFLICTS = [
   { name: 'products_slug_unique', message: 'A product with this title was just created.' },
   { name: 'product_variants_sku_unique', message: 'SKU already in use.' },
   { name: 'product_media_pkey', message: 'A photo is already in use by another product.' },
+  { name: 'products_family_color_unique', message: 'Another product of this model already has this color.' },
 ] as const;
+
+function toConflict(error: unknown): unknown {
+  const constraint = CONCURRENT_CONFLICTS.find(({ name }) => isUniqueViolation(error, name));
+
+  return constraint ? new ApplicationError(ErrorCode.CONFLICT, constraint.message) : error;
+}
+
+// As cores ficam em duas colunas, e o resto da API só vê a lista: guardar mais cores muda só este arquivo e o banco.
+type ColorColumns = { colorId: string | null; secondaryColorId: string | null };
+
+const colorColumns = { colorId: products.colorId, secondaryColorId: products.secondaryColorId };
+
+function toColorColumns(colorIds: readonly string[]): ColorColumns {
+  const [colorId = null, secondaryColorId = null, ...rest] = colorIds;
+
+  if (rest.length > 0) {
+    throw new Error(`products stores at most 2 colors, got ${colorIds.length}.`);
+  }
+
+  return { colorId, secondaryColorId };
+}
+
+function withColorIds<T extends ColorColumns>({ colorId, secondaryColorId, ...row }: T): Omit<T, keyof ColorColumns> & { colorIds: string[] } {
+  return { ...row, colorIds: [colorId, secondaryColorId].filter((id): id is string => id !== null) };
+}
 
 @Injectable()
 export class ProductRepository {
@@ -87,6 +114,8 @@ export class ProductRepository {
         brandId: product.brandId,
         categoryId: product.categoryId,
         publishedAt: product.publishedAt,
+        familyId: product.familyId,
+        ...toColorColumns(product.colorIds),
       });
 
       if (product.variants.length > 0) {
@@ -110,13 +139,52 @@ export class ProductRepository {
         );
       }
     } catch (error) {
-      const constraint = CONCURRENT_CONFLICTS.find(({ name }) => isUniqueViolation(error, name));
+      throw toConflict(error);
+    }
+  }
 
-      if (constraint) {
-        throw new ApplicationError(ErrorCode.CONFLICT, constraint.message);
-      }
+  async findColorway(id: string): Promise<ColorwayProduct | null> {
+    const [row] = await this.drizzle.db
+      .select({
+        id: products.id,
+        brandId: products.brandId,
+        categoryId: products.categoryId,
+        familyId: products.familyId,
+        ...colorColumns,
+      })
+      .from(products)
+      .where(eq(products.id, id))
+      .limit(1);
 
-      throw error;
+    return row ? withColorIds(row) : null;
+  }
+
+  // As cores da família, com a capa, em ordem de título: o painel não reordena a cada carga.
+  async findFamilyMembers(familyId: string): Promise<ProductRepository.FamilyMember[]> {
+    const rows = await this.drizzle.db
+      .select({
+        id: products.id,
+        title: products.title,
+        ...colorColumns,
+        status: products.status,
+      })
+      .from(products)
+      .where(eq(products.familyId, familyId));
+    const covers = await this.findMediaKeysByProduct(rows.map(({ id }) => id));
+
+    return rows
+      .map((row) => ({ ...withColorIds(row), coverKey: covers.get(row.id)?.[0] ?? null }))
+      .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+  }
+
+  async setColorway(id: string, { familyId, colorIds }: ProductRepository.Colorway, tx: DrizzleClient.Transaction): Promise<void> {
+    try {
+      await tx
+        .update(products)
+        .set({ familyId, ...toColorColumns(colorIds), updatedAt: new Date() })
+        .where(eq(products.id, id));
+    } catch (error) {
+      throw toConflict(error);
     }
   }
 
@@ -130,6 +198,8 @@ export class ProductRepository {
         brandId: products.brandId,
         categoryId: products.categoryId,
         grid: categories.grid,
+        familyId: products.familyId,
+        ...colorColumns,
         updatedAt: products.updatedAt,
       })
       .from(products)
@@ -151,7 +221,7 @@ export class ProductRepository {
     const coverKeyByProduct = new Map(covers.map(({ productId, key }) => [productId, key]));
 
     return rows.map((row) => ({
-      ...row,
+      ...withColorIds(row),
       variants: variantsByProduct.get(row.id) ?? [],
       coverKey: coverKeyByProduct.get(row.id) ?? null,
     }));
@@ -167,6 +237,8 @@ export class ProductRepository {
         brandId: products.brandId,
         categoryId: products.categoryId,
         grid: categories.grid,
+        familyId: products.familyId,
+        ...colorColumns,
         updatedAt: products.updatedAt,
       })
       .from(products)
@@ -188,7 +260,7 @@ export class ProductRepository {
         .orderBy(asc(productMedia.position)),
     ]);
 
-    return { ...row, variants: variantsByProduct.get(row.id) ?? [], media: gallery };
+    return { ...withColorIds(row), variants: variantsByProduct.get(row.id) ?? [], media: gallery };
   }
 
   // Página da listagem da vitrine com o total e os facets. Cada facet ignora o próprio filtro: marcar uma marca não
@@ -273,6 +345,8 @@ export class ProductRepository {
         brandName: brands.name,
         categorySlug: categories.slug,
         grid: categories.grid,
+        familyId: products.familyId,
+        ...colorColumns,
         priceInCents: storefrontPrice,
       })
       .from(products)
@@ -291,10 +365,28 @@ export class ProductRepository {
     ]);
 
     return {
-      ...row,
+      ...withColorIds(row),
       variants: (variantsByProduct.get(row.id) ?? []).filter(({ active }) => active),
       mediaKeys: mediaKeysByProduct.get(row.id) ?? [],
     };
+  }
+
+  // As cores da família que a vitrine mostra, com a capa e se alguma variante tem estoque.
+  async findStorefrontColorways(familyId: string): Promise<ProductRepository.StorefrontColorway[]> {
+    const rows = await this.drizzle.db
+      .select({
+        id: products.id,
+        slug: products.slug,
+        ...colorColumns,
+        inStock: sql<boolean>`exists (select 1 from ${productVariants} where ${productVariants.productId} = ${products.id} and ${productVariants.active} and ${productVariants.stock} > 0)`,
+      })
+      .from(products)
+      .innerJoin(brands, eq(brands.id, products.brandId))
+      .innerJoin(categories, eq(categories.id, products.categoryId))
+      .where(and(eq(products.familyId, familyId), storefrontVisible));
+    const covers = await this.findMediaKeysByProduct(rows.map(({ id }) => id));
+
+    return rows.map(({ id, ...row }) => ({ ...withColorIds(row), coverKey: covers.get(id)?.[0] ?? null }));
   }
 
   private storefrontWhere(
@@ -376,11 +468,30 @@ export namespace ProductRepository {
     variants: Product.Variant[];
   };
 
-  export type Summary = Base & { coverKey: string | null };
+  export type Summary = Base & {
+    familyId: string | null;
+    colorIds: string[];
+    coverKey: string | null;
+  };
 
   export type Detail = Base & {
     description: string;
+    familyId: string | null;
+    colorIds: string[];
     media: { id: string; key: string }[];
+  };
+
+  export type FamilyMember = {
+    id: string;
+    title: string;
+    colorIds: string[];
+    status: Product.Status;
+    coverKey: string | null;
+  };
+
+  export type Colorway = {
+    familyId: string | null;
+    colorIds: readonly string[];
   };
 
   export type StorefrontOrder = 'newest' | 'price-asc' | 'price-desc';
@@ -411,6 +522,16 @@ export namespace ProductRepository {
   export type StorefrontDetail = StorefrontItem & {
     description: string;
     categorySlug: string;
+    familyId: string | null;
+    colorIds: string[];
+  };
+
+  // colorIds nunca é vazia: produto em família tem cor (products_family_color_check).
+  export type StorefrontColorway = {
+    slug: string;
+    colorIds: string[];
+    coverKey: string | null;
+    inStock: boolean;
   };
 
   export type StorefrontPage = {

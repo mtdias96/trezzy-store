@@ -41,6 +41,16 @@ export namespace GetStoreProductController {
     sizes: string[];
     // Só as ativas, por cor e na ordem da grade. color '' = variante sem cor.
     variants: { id: string; color: string; size: string; inStock: boolean }[];
+    // "Preto", ou "Preto/Cinza" com um tom por cor, a principal primeiro. null: produto sem cor escolhida.
+    color: { name: string; hexes: string[] } | null;
+    // As cores do mesmo modelo que a vitrine mostra, a atual incluída, em ordem alfabética. Vazio: produto sem família.
+    colorways: {
+      slug: string;
+      color: { name: string; hexes: string[] };
+      coverUrl: string | null;
+      inStock: boolean;
+      current: boolean;
+    }[];
   };
 
   export type Response = {

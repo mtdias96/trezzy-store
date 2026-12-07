@@ -31,6 +31,16 @@ export namespace GetProductController {
     status: 'draft' | 'active' | 'inactive' | 'archived';
     brandId: string;
     categoryId: string;
+    // Cores do catálogo, a principal primeiro. Vazia: produto sem cor.
+    colorIds: string[];
+    // As outras cores do mesmo modelo, sem o próprio produto.
+    colorways: {
+      id: string;
+      title: string;
+      colorIds: string[];
+      status: 'draft' | 'active' | 'inactive' | 'archived';
+      coverUrl: string | null;
+    }[];
     variants: VariantResponse[];
     media: { id: string; url: string }[];
     updatedAt: string;

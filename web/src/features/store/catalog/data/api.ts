@@ -2,6 +2,7 @@ import 'server-only';
 
 import * as z from 'zod';
 
+import { hexColorSchema } from '@/lib/color';
 import { http, HttpError } from '@/lib/http';
 
 // Contrato das rotas públicas do catálogo da vitrine (`/store/*` na API). A API não conhece departamento: a vitrine
@@ -140,6 +141,9 @@ export async function fetchCatalogPage(params: CatalogPageQuery): Promise<Catalo
   return http(`/store/products?${query.toString()}`, { schema: catalogPageSchema });
 }
 
+// O tom vai para o `style` da amostra: só #rrggbb passa.
+const swatchSchema = z.object({ name: z.string(), hexes: z.array(hexColorSchema).min(1) });
+
 const productDetailSchema = z.object({
   id: z.string(),
   slug: slugSchema,
@@ -158,6 +162,16 @@ const productDetailSchema = z.object({
   sizes: z.array(z.string()),
   // Só as ativas, por cor e na ordem da grade. color '' = variante sem cor.
   variants: z.array(z.object({ id: z.string(), color: z.string(), size: z.string(), inStock: z.boolean() })),
+  // A cor do catálogo: "Preto", ou "Preto/Cinza" com um tom por cor. null: produto sem cor escolhida.
+  color: swatchSchema.nullable(),
+  // As cores do mesmo modelo que a vitrine mostra, a atual incluída, em ordem alfabética. Vazio: sem outras cores.
+  colorways: z.array(z.object({
+    slug: slugSchema,
+    color: swatchSchema,
+    coverUrl: z.url().nullable(),
+    inStock: z.boolean(),
+    current: z.boolean(),
+  })),
 });
 
 export type ProductDetailDto = z.infer<typeof productDetailSchema>;
