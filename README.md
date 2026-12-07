@@ -3,9 +3,10 @@
 E-commerce de streetwear serverless na AWS, num monorepo com a API e o frontend. O backend roda em Node.js no AWS Lambda, sobre um mini-framework próprio (injeção de dependências, Controllers e Use Cases sobre Middy). O frontend é Next.js 16, com a loja e o painel administrativo no mesmo app.
 
 > **Status:**
-> - **API:** autenticação com Cognito, RBAC por permissões e catálogo do painel (marcas, categorias e produtos com variantes e galeria). Fotos com upload direto para o S3 e entrega pelo CloudFront.
-> - **Painel:** cadastra produtos de verdade, com fotos, variantes geradas pela grade da categoria e erros por campo.
-> - **Em construção:** a loja, já desenhada e navegável, ainda lê dados de exemplo até a API ganhar as rotas públicas (`/store/...`).
+> - **API:** autenticação com Cognito, RBAC por permissões, catálogo do painel (marcas, categorias, cores e produtos com variantes e galeria) e rotas públicas da vitrine (`/store/...`). Fotos com upload direto para o S3 e entrega pelo CloudFront.
+> - **Painel:** cadastra produtos de verdade, com fotos, cor escolhida do catálogo, cores do mesmo modelo ligadas, variantes geradas pela grade da categoria e erros por campo.
+> - **Loja:** home, menu, listagem com filtros e página do produto leem a API, com o seletor das cores do modelo.
+> - **Em construção:** sacola, frete e checkout.
 
 ## Stack
 
@@ -99,7 +100,8 @@ Cada uma veio de um problema concreto. As de performance foram medidas antes de 
 - **A assinatura prende tipo e tamanho, e a API confere os bytes.** O `Content-Type` é declarado por quem envia. Os primeiros bytes (JPEG, PNG, WebP) são o arquivo de verdade: um HTML disfarçado de PNG é recusado e apagado. Dois detalhes do SDK que quebravam o upload do navegador ficaram travados por teste: o checksum de corpo vazio e o `Content-Type` fora da assinatura.
 - **Bucket privado, servido só pelo CloudFront (OAC), com `nosniff`.** O navegador nunca trata uma foto como HTML ou script.
 - **A URL não é guardada.** O banco guarda só a `key` (`uploads/<uuid>.<ext>`), e a URL sai do domínio do CDN mais a `key`. Um UUID não se adivinha, nunca colide e nunca muda de conteúdo, o que permite cache longo. Trocar o CDN não exige migration.
-- **Uma cor com fotos próprias é um produto.** Cada cor de um tênis tem código próprio no fabricante, URL, card e foto certa. As cores do mesmo modelo serão ligadas por uma "família", com as bolinhas da loja levando ao produto irmão.
+- **Uma cor com fotos próprias é um produto.** Cada cor de um tênis tem código próprio no fabricante, URL, card e foto certa. As cores do mesmo modelo são ligadas por uma "família", e o seletor da loja leva ao produto irmão.
+- **A cor vem de um catálogo, nunca digitada.** O nome digitado já tinha gerado "Branco" ao lado de "Preta". O produto guarda uma lista ordenada de cores base: "Preto/Cinza" é a combinação de duas, e o filtro por "Preto" acha as duas peças. Só o repositório sabe que o banco guarda duas colunas, então aceitar mais cores não muda o contrato.
 
 **Frontend**
 - **BFF de sessão.** O Next guarda os tokens em cookies `__Host-`, `httpOnly` e `Secure`, e o navegador nunca os vê: um XSS não consegue roubá-los. A API continua autenticando e autorizando tudo.
