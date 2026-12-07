@@ -14,7 +14,7 @@ const input: Product.CreateInput = {
   brandId: 'brand-1',
   category: { id: 'category-1', slug: 'camisetas', grid: 'apparel' },
   familyId: null,
-  colorName: null,
+  colorIds: [],
   variants: [variant],
   mediaIds: [],
 };

@@ -15,14 +15,14 @@ export class ListProductsUseCase {
     const products = await this.productRepository.findSummaries();
 
     return {
-      products: products.map(({ id, title, status, brandId, categoryId, grid, familyId, colorName, variants, coverKey, updatedAt }) => ({
+      products: products.map(({ id, title, status, brandId, categoryId, grid, familyId, colorIds, variants, coverKey, updatedAt }) => ({
         id,
         title,
         status,
         brandId,
         categoryId,
         familyId,
-        colorName,
+        colorIds,
         coverUrl: coverKey ? this.mediaStorageGateway.getPublicUrl(coverKey) : null,
         variants: sortVariants(grid, variants),
         updatedAt,
@@ -40,7 +40,7 @@ export namespace ListProductsUseCase {
       brandId: string;
       categoryId: string;
       familyId: string | null;
-      colorName: string | null;
+      colorIds: string[];
       coverUrl: string | null;
       variants: Product.Variant[];
       updatedAt: Date;

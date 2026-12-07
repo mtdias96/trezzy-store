@@ -5,6 +5,7 @@ import { ValidationError } from '@application/errors/ValidationError';
 import type { DrizzleClient } from '@infra/database/drizzle/DrizzleClient';
 import type { BrandRepository } from '@infra/database/repositories/BrandRepository';
 import type { CategoryRepository } from '@infra/database/repositories/CategoryRepository';
+import type { ColorRepository } from '@infra/database/repositories/ColorRepository';
 import type { MediaRepository } from '@infra/database/repositories/MediaRepository';
 import type { ProductFamilyRepository } from '@infra/database/repositories/ProductFamilyRepository';
 import type { ProductRepository } from '@infra/database/repositories/ProductRepository';
@@ -17,7 +18,7 @@ const input: CreateProductUseCase.Input = {
   status: 'active',
   brandId: 'brand-1',
   categoryId: 'category-1',
-  colorName: null,
+  colorIds: [],
   familyOf: null,
   variants: [
     { size: 'M', color: 'preto', sku: 'CAM-M-PT', priceInCents: 18990, stock: 10, active: true },
@@ -39,6 +40,9 @@ function makeSut() {
     setColorway: vi.fn<ProductRepository['setColorway']>().mockResolvedValue(),
   };
   const productFamilyRepository = { create: vi.fn<ProductFamilyRepository['create']>().mockResolvedValue() };
+  const colorRepository = {
+    findByIds: vi.fn<ColorRepository['findByIds']>((ids) => Promise.resolve(new Map(ids.map((id) => [id, { id, name: id, hex: '#000000', active: true }])))),
+  };
   const tx = {} as DrizzleClient.Transaction;
   const drizzle = { transaction: vi.fn((callback: (transaction: DrizzleClient.Transaction) => Promise<void>) => callback(tx)) };
   const brandRepository = {
@@ -56,6 +60,7 @@ function makeSut() {
     categoryRepository as unknown as CategoryRepository,
     mediaRepository as unknown as MediaRepository,
     productFamilyRepository as unknown as ProductFamilyRepository,
+    colorRepository as unknown as ColorRepository,
     drizzle as unknown as DrizzleClient,
   );
 
@@ -190,8 +195,8 @@ describe('CreateProductUseCase', () => {
   });
 
   describe('another color of a model', () => {
-    const origin = { id: 'p-grey', brandId: 'brand-1', categoryId: 'category-1', familyId: null, colorName: '2 Tone Grey' };
-    const linked = { ...input, colorName: 'Reflective Black', familyOf: 'p-grey' };
+    const origin = { id: 'p-grey', brandId: 'brand-1', categoryId: 'category-1', familyId: null, colorIds: ['c-grey'] };
+    const linked = { ...input, colorIds: ['c-black', 'c-green'], familyOf: 'p-grey' };
 
     it('creates the family with the origin product, in the same transaction as the new one', async () => {
       const { sut, productRepository, productFamilyRepository, tx } = makeSut();
@@ -201,16 +206,16 @@ describe('CreateProductUseCase', () => {
 
       const [product, createTx] = productRepository.create.mock.calls[0]!;
       const [familyId] = productFamilyRepository.create.mock.calls[0]!;
-      expect(product).toMatchObject({ familyId, colorName: 'Reflective Black' });
+      expect(product).toMatchObject({ familyId, colorIds: ['c-black', 'c-green'] });
       expect(createTx).toBe(tx);
-      expect(productRepository.setColorway).toHaveBeenCalledWith('p-grey', { familyId, colorName: '2 Tone Grey' }, tx);
+      expect(productRepository.setColorway).toHaveBeenCalledWith('p-grey', { familyId, colorIds: ['c-grey'] }, tx);
     });
 
     it('joins the family the origin product already has', async () => {
       const { sut, productRepository, productFamilyRepository } = makeSut();
       productRepository.findColorway.mockResolvedValue({ ...origin, familyId: 'family-1' });
       productRepository.findFamilyMembers.mockResolvedValue([
-        { id: 'p-grey', title: 'Old Skool', colorName: '2 Tone Grey', status: 'active', coverKey: null },
+        { id: 'p-grey', title: 'Old Skool', colorIds: ['c-grey'], status: 'active', coverKey: null },
       ]);
 
       await sut.execute(linked);
@@ -222,9 +227,9 @@ describe('CreateProductUseCase', () => {
 
     it.each([
       ['a product of another category', { ...origin, categoryId: 'category-2' }, linked, 'familyOf'],
-      ['an origin without a color name', { ...origin, colorName: null }, linked, 'familyOf'],
-      ['a missing color name', origin, { ...linked, colorName: null }, 'colorName'],
-      ['the color name of the origin', origin, { ...linked, colorName: '2 tone grey' }, 'colorName'],
+      ['an origin without a color', { ...origin, colorIds: [] }, linked, 'familyOf'],
+      ['a missing color', origin, { ...linked, colorIds: [] }, 'colorIds'],
+      ['the color of the origin', origin, { ...linked, colorIds: ['c-grey'] }, 'colorIds'],
     ])('rejects %s before writing anything', async (_case, found, request, field) => {
       const { sut, productRepository } = makeSut();
       productRepository.findColorway.mockResolvedValue(found);

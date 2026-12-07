@@ -31,7 +31,8 @@ export namespace ListProductsController {
     categoryId: string;
     // Produtos com o mesmo familyId são cores do mesmo modelo. null: sem outras cores.
     familyId: string | null;
-    colorName: string | null;
+    // Cores do catálogo, a principal primeiro.
+    colorIds: string[];
     coverUrl: string | null;
     variants: VariantResponse[];
     updatedAt: string;

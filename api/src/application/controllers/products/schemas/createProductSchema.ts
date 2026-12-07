@@ -2,12 +2,13 @@ import * as z from 'zod';
 
 import { slugify } from '@shared/utils/slugify';
 import { idSchema } from '@application/contracts/idSchema';
+import { PRODUCT_MAX_COLORS } from '@application/entities/colorway';
 import { PRODUCT_MAX_MEDIA } from '@application/entities/Product';
 
 const PG_INTEGER_MAX = 2_147_483_647;
 
-// Nome comercial da cor no seletor da loja ("Reflective Black").
-export const colorNameSchema = z.string().trim().min(1).max(60).nullable().default(null);
+// Cores do catálogo, a principal primeiro. Repetida é barrada no use case, junto com as demais regras de cor.
+export const colorIdsSchema = z.array(idSchema).max(PRODUCT_MAX_COLORS).default([]);
 
 // Normaliza antes de validar: os checks de `product_variants` recusam outro formato com 500.
 const variantSchema = z.object({
@@ -38,7 +39,7 @@ export const createProductSchema = z.object({
   status: z.enum(['draft', 'active']).default('draft'),
   brandId: z.uuid(),
   categoryId: z.uuid(),
-  colorName: colorNameSchema,
+  colorIds: colorIdsSchema,
   // Um produto da mesma marca e categoria: o novo entra na família de cores dele.
   familyOf: idSchema.nullable().default(null),
   variants: z

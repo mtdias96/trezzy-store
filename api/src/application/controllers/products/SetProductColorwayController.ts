@@ -6,7 +6,7 @@ import { SetProductColorwayUseCase } from '@application/useCases/products/SetPro
 import { productParamsSchema } from './schemas/productParamsSchema';
 import { type SetProductColorwayBody, setProductColorwaySchema } from './schemas/setProductColorwaySchema';
 
-// Liga, troca ou desliga a família de cores e grava o nome da cor. Rota própria: funciona sem a edição do produto.
+// Liga, troca ou desliga a família de cores e grava a cor do produto. Rota própria: funciona sem a edição do produto.
 @Injectable()
 @Schema(setProductColorwaySchema)
 export class SetProductColorwayController extends Controller<'private'> {
@@ -21,9 +21,9 @@ export class SetProductColorwayController extends Controller<'private'> {
     body,
   }: Controller.Request<'private', SetProductColorwayBody>): Promise<Controller.Response> {
     const { id } = this.validate(productParamsSchema, params);
-    const { colorName, familyOf } = body;
+    const { colorIds, familyOf } = body;
 
-    await this.setProductColorwayUseCase.execute({ productId: id, colorName, familyOf });
+    await this.setProductColorwayUseCase.execute({ productId: id, colorIds, familyOf });
 
     return { statusCode: 204 };
   }

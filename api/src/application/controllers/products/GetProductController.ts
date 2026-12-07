@@ -31,13 +31,13 @@ export namespace GetProductController {
     status: 'draft' | 'active' | 'inactive' | 'archived';
     brandId: string;
     categoryId: string;
-    // Nome comercial da cor no seletor da loja.
-    colorName: string | null;
+    // Cores do catálogo, a principal primeiro. Vazia: produto sem cor.
+    colorIds: string[];
     // As outras cores do mesmo modelo, sem o próprio produto.
     colorways: {
       id: string;
       title: string;
-      colorName: string | null;
+      colorIds: string[];
       status: 'draft' | 'active' | 'inactive' | 'archived';
       coverUrl: string | null;
     }[];

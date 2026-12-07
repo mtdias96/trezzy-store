@@ -2,10 +2,10 @@ import * as z from 'zod';
 
 import { idSchema } from '@application/contracts/idSchema';
 
-import { colorNameSchema } from './createProductSchema';
+import { colorIdsSchema } from './createProductSchema';
 
 export const setProductColorwaySchema = z.object({
-  colorName: colorNameSchema,
+  colorIds: colorIdsSchema,
   // Ausente: fica na família atual. null: sai dela. Um id: entra na família desse produto.
   familyOf: idSchema.nullable().optional(),
 });

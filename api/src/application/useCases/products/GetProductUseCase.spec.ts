@@ -27,7 +27,7 @@ const detail: ProductRepository.Detail = {
   categoryId: 'category-1',
   grid: 'num',
   familyId: null,
-  colorName: null,
+  colorIds: [],
   updatedAt: new Date('2026-11-12T12:00:00Z'),
   variants: [variant('42'), variant('38')],
   media: [{ id: 'm-cover', key: 'uploads/m-cover.webp' }, { id: 'm-2', key: 'uploads/m-2.jpg' }],
@@ -51,17 +51,17 @@ function makeSut(product: ProductRepository.Detail | null) {
 
 describe('GetProductUseCase', () => {
   it('lists the other colors of the family with their cover, without the product itself', async () => {
-    const { sut, productRepository } = makeSut({ ...detail, familyId: 'family-1', colorName: 'Reflective Black' });
+    const { sut, productRepository } = makeSut({ ...detail, familyId: 'family-1', colorIds: ['c-black', 'c-green'] });
     productRepository.findFamilyMembers.mockResolvedValue([
-      { id: 'p-grey', title: 'Old Skool Grey', colorName: '2 Tone Grey', status: 'active', coverKey: 'uploads/grey.webp' },
-      { id: 'p-1', title: 'Tênis Dunk Low', colorName: 'Reflective Black', status: 'active', coverKey: null },
+      { id: 'p-grey', title: 'Old Skool Grey', colorIds: ['c-grey'], status: 'active', coverKey: 'uploads/grey.webp' },
+      { id: 'p-1', title: 'Tênis Dunk Low', colorIds: ['c-black', 'c-green'], status: 'active', coverKey: null },
     ]);
 
     const product = await sut.execute({ productId: 'p-1' });
 
-    expect(product.colorName).toBe('Reflective Black');
+    expect(product).toMatchObject({ colorIds: ['c-black', 'c-green'] });
     expect(product.colorways).toEqual([
-      { id: 'p-grey', title: 'Old Skool Grey', colorName: '2 Tone Grey', status: 'active', coverUrl: 'https://cdn.test/uploads/grey.webp' },
+      { id: 'p-grey', title: 'Old Skool Grey', colorIds: ['c-grey'], status: 'active', coverUrl: 'https://cdn.test/uploads/grey.webp' },
     ]);
   });
 
