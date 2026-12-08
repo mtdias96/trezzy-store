@@ -19,11 +19,11 @@ export async function fetchHomeBanners(): Promise<HomeBannerDto[]> {
 }
 
 const COLLECTIONS: HomeCollectionDto[] = [
-  { id: 'runner-series', title: 'Runner Series', caption: 'Forte Athletics · 3 modelos', imageUrl: null, href: '/tenis' },
-  { id: 'camisetas-boxy', title: 'Camisetas Boxy', caption: 'A partir de R$ 189,90', imageUrl: null, href: '/roupas/camisetas' },
-  { id: 'skate', title: 'Skate', caption: 'Tênis de skate', imageUrl: null, href: '/tenis' },
-  { id: 'lentes-de-metal', title: 'Lentes de metal', caption: 'UV400 · Lente Crua', imageUrl: null, href: '/oculos' },
-  { id: 'bones', title: 'Bonés', caption: 'Aba curva e aba reta', imageUrl: null, href: '/acessorios/bones' },
+  { id: 'runner-series', title: 'Runner Series', caption: 'Forte Athletics · 3 modelos', imageUrl: '/preview/cover-runner-series.webp', href: '/tenis' },
+  { id: 'camisetas-boxy', title: 'Camisetas Boxy', caption: 'A partir de R$ 189,90', imageUrl: '/preview/cover-camisetas-boxy.webp', href: '/roupas/camisetas' },
+  { id: 'skate', title: 'Skate', caption: 'Tênis de skate', imageUrl: '/preview/cover-skate.webp', href: '/tenis' },
+  { id: 'lentes-de-metal', title: 'Lentes de metal', caption: 'UV400 · Lente Crua', imageUrl: '/preview/cover-lentes-de-metal.webp', href: '/oculos' },
+  { id: 'bones', title: 'Bonés', caption: 'Aba curva e aba reta', imageUrl: '/preview/cover-bones.webp', href: '/acessorios/bones' },
 ];
 
 export async function fetchHomeCollections(): Promise<HomeCollectionDto[]> {
@@ -40,8 +40,8 @@ const EDITORIAL: HomeEditorialDto = {
     { value: 'Mineral', label: 'Lente' },
     { value: 'Metal', label: 'Escovado' },
   ],
-  imageUrl: null,
-  imageAlt: '',
+  imageUrl: '/preview/editorial-oculos.webp',
+  imageAlt: 'Rapaz de óculos escuros aviador de metal no meio da multidão.',
   linkLabel: 'Explorar óculos',
   href: '/oculos',
 };
@@ -52,9 +52,9 @@ export async function fetchHomeEditorial(): Promise<HomeEditorialDto | null> {
 
 // O segundo painel não aparece aberto nos prints: o título e o texto dele são provisórios.
 const RESALE_PANELS: ResalePanelDto[] = [
-  { id: 'revenda-oficial', eyebrow: 'Revenda oficial', title: 'Sua loja com selo Trezzy', description: 'Expositor, sacolas e fotos oficiais pra sua vitrine conversar com a nossa.', imageUrl: null, imageAlt: '' },
-  { id: 'produtos-exclusivos', eyebrow: 'Produtos exclusivos', title: 'Peças que só a rede tem', description: 'Modelos e cores separados pra quem revende. Sua loja chega na frente.', imageUrl: null, imageAlt: '' },
-  { id: 'lojas-parceiras', eyebrow: 'Lojas parceiras', title: 'Do interior às capitais', description: 'Uma rede de lojas de rua que vende o que a rua usa. Bora fazer parte.', imageUrl: null, imageAlt: '' },
+  { id: 'revenda-oficial', eyebrow: 'Revenda oficial', title: 'Sua loja com selo Trezzy', description: 'Expositor, sacolas e fotos oficiais pra sua vitrine conversar com a nossa.', imageUrl: '/preview/resale-revenda-oficial.webp', imageAlt: 'Interior de loja de roupas com araras e prateleiras.' },
+  { id: 'produtos-exclusivos', eyebrow: 'Produtos exclusivos', title: 'Peças que só a rede tem', description: 'Modelos e cores separados pra quem revende. Sua loja chega na frente.', imageUrl: '/preview/resale-produtos-exclusivos.webp', imageAlt: 'Mesa com camisetas dobradas numa loja de piso de madeira.' },
+  { id: 'lojas-parceiras', eyebrow: 'Lojas parceiras', title: 'Do interior às capitais', description: 'Uma rede de lojas de rua que vende o que a rua usa. Bora fazer parte.', imageUrl: '/preview/resale-lojas-parceiras.webp', imageAlt: 'Calçada movimentada em frente a uma loja de rua.' },
 ];
 
 export async function fetchResalePanels(): Promise<ResalePanelDto[]> {
